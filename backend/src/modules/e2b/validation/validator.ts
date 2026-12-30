@@ -1,17 +1,15 @@
-import { validateXML } from 'xmllint-wasm';
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { db } from '../../../db/core/index.js';
 import { meddraLlt } from "../../../db/meddra/meddra.schema.js";
 import { DOMParser } from '@xmldom/xmldom';
 import xpath from 'xpath';
+import { normalizeXsdError, resolveSchemasDir, runXsdSchemaValidation } from './xsd-validator.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 let meddraLltCache: Set<string> | null = null;
-let cachedSchemas: { fileName: string; contents: string }[] | null = null;
 
 export async function resetMeddraCache() {
   meddraLltCache = null;
@@ -33,48 +31,11 @@ async function ensureMeddraCache() {
  * 6. XSD CHECK: Perform final structural schema validation via xmllint-wasm.
  */
 export async function validateE2BR3(xml: string) {
-  let schemasDir = path.resolve(__dirname, '..', 'schemas');
-  if (!fs.existsSync(schemasDir)) {
-    // Fallback to src directory if running from compiled dist
-    const fallbackDir = path.resolve(process.cwd(), 'src/modules/e2b/schemas');
-    if (fs.existsSync(fallbackDir)) {
-      schemasDir = fallbackDir;
-    }
-  }
+  const schemasDir = resolveSchemasDir(__dirname);
   const errors: any[] = [];
 
   try {
     await ensureMeddraCache();
-
-    // 1. Recursive Schema Loading for WASM (Cached)
-    let schemaFiles: { fileName: string; contents: string }[] = [];
-    if (cachedSchemas) {
-      schemaFiles = [...cachedSchemas];
-    } else {
-      const getFilesRecursively = (dir: string) => {
-        const items = fs.readdirSync(dir);
-        for (const item of items) {
-          const fullPath = path.join(dir, item);
-          if (fs.statSync(fullPath).isDirectory()) {
-            getFilesRecursively(fullPath);
-          } else if (item.endsWith('.xsd')) {
-            let contents = fs.readFileSync(fullPath, 'utf8');
-            // Strip relative paths from schemaLocation to flatten the virtual file system
-            contents = contents.replace(/schemaLocation="(?:\.\.\/|\.\/)?(?:coreschemas|messageschemas|multicacheschemas)\/([^"]+)"/g, 'schemaLocation="$1"');
-            schemaFiles.push({ fileName: path.basename(item), contents });
-          }
-        }
-      };
-      getFilesRecursively(schemasDir);
-      cachedSchemas = [...schemaFiles];
-    }
-
-    if (schemaFiles.length < 50) {
-      return {
-        valid: false,
-        errors: [{ message: `Incomplete schema load. Only ${schemaFiles.length} schemas detected.`, type: 'config' }]
-      };
-    }
 
     // 2. XPath Initialization (Namespace Aware)
     const doc = new DOMParser().parseFromString(xml, 'text/xml');
@@ -198,69 +159,17 @@ export async function validateE2BR3(xml: string) {
     });
 
     // 3. Schema Validation (Original XML)
-    if (schemaFiles.length === 0) {
-      return { 
-        valid: false, 
-        errors: [{ message: `No XSD schemas found at: ${schemasDir}`, type: 'config' }] 
-      };
+    const xsdCheck = await runXsdSchemaValidation(xml, schemasDir);
+    if (xsdCheck.errorResult) {
+      return xsdCheck.errorResult;
     }
 
-    // Fix 4: Set the correct entry point instead of passing array to schema
-    const rootSchemaName = 'MCCI_IN200100UV01.xsd';
-    const rootSchema = schemaFiles.find(f => f.fileName === rootSchemaName) 
-                        || schemaFiles.find(f => f.fileName.includes('MCCI_IN200100UV01'));
-                        
-    if (!rootSchema) {
-      return { valid: false, errors: [{ message: `Root schema ${rootSchemaName} not found in the schemas directory.`, type: 'config' }] };
-    }
-
-    console.log(`Loaded schemas: ${schemaFiles.length}`);
-    console.log(`Sample schemas (1st 10):`, schemaFiles.slice(0, 10).map(f => f.fileName));
-
-    const result = await validateXML({
-      xml: xml.replace(/xsi:schemaLocation="[^"]*"/g, '').replace(/xsi:noNamespaceSchemaLocation="[^"]*"/g, ''),
-      schema: rootSchema, // The main XML file passed as an object so it retains its directory path
-      preload: schemaFiles, // Load the entire directory tree so relative imports work
-      extension: 'schema'
-    });
-
-    // Fix 5: Ensure 100% visible error messages (Catch and Normalize)
-    // CRITICAL: every error object MUST have a non-undefined `message` string.
-    const normalizeError = (e: any): { message: string; type: string } => {
-      let rawMsg = 'Unknown validation error';
-
-      if (typeof e === 'string' && e.trim()) {
-        rawMsg = e;
-      } else if (e && typeof e === 'object') {
-        rawMsg = (typeof e.message === 'string' && e.message.trim() ? e.message : null) ||
-                 (typeof e.text    === 'string' && e.text.trim()    ? e.text    : null) ||
-                 (typeof e.toString === 'function' && e.toString() !== '[object Object]' ? e.toString() : null) ||
-                 (Object.keys(e).length > 0 ? JSON.stringify(e) : 'Unknown validation error');
-      }
-
-      // Humanize XSD Errors
-      let readable = rawMsg.replace(/\{urn:hl7-org:v3\}/g, '').replace('Schemas validity error : ', '').trim();
-      
-      const unexpectedMatch = readable.match(/Element '([^']+)': This element is not expected\. Expected is one of \( ([^)]+) \)/);
-      if (unexpectedMatch) {
-         readable = `The XML tag <${unexpectedMatch[1]}> is in the wrong order or invalid here. The HL7 schema strictly expects one of: [ ${unexpectedMatch[2].replace(/,/g, ', ')} ]`;
-      }
-      
-      const missingMatch = readable.match(/Element '([^']+)': Missing child element\(s\)\. Expected is one of \( ([^)]+) \)/);
-      if (missingMatch) {
-         readable = `The XML tag <${missingMatch[1]}> is missing required children. It strictly requires one of these tags inside it: [ ${missingMatch[2].replace(/,/g, ', ')} ]`;
-      }
-
-      const formattedMessage = `(Readable) ${readable}\n(Raw Error) ${rawMsg}`;
-
-      return { message: formattedMessage, type: e?.type || 'schema' };
-    };
-
+    const result = xsdCheck.result!;
     return {
       valid: result.valid === true && errors.length === 0,
       errors: [
         ...errors,
-        ...(result.errors || []).map(normalizeError),
+        ...(result.errors || []).map(normalizeXsdError),
       ],
       rawOutput: result.rawOutput
     };

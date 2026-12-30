@@ -28,7 +28,11 @@ export const EditableSection = ({ title, data, onChange, type = 'input' }: { tit
                   onChange={(e) => {
                     let finalVal: any = e.target.value;
                     if (finalVal.startsWith('[') || finalVal.startsWith('{')) {
-                      try { finalVal = JSON.parse(finalVal); } catch (e) {}
+                      try {
+                        finalVal = JSON.parse(finalVal);
+                      } catch (err) {
+                        console.warn(`[ReportEditor] Invalid JSON for field "${key}", keeping raw string:`, err);
+                      }
                     }
                     onChange({ ...data, [key]: finalVal });
                   }}

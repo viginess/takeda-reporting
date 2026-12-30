@@ -1,4 +1,4 @@
-import { Box, Flex, Heading, Text, Link as ChakraLink, Image, HStack, Container, VStack, Divider, FormControl, FormLabel, Input, Textarea, Button, useToast, Select, Alert, AlertIcon, AlertDescription, SimpleGrid } from '@chakra-ui/react';
+import { Box, Flex, Heading, Text, Link as ChakraLink, Image, HStack, Container, VStack, Divider, useToast, Alert, AlertIcon, AlertDescription } from '@chakra-ui/react';
 import { Link } from 'react-router-dom';
 import logo from '../../assets/logo.jpg';
 import { useTranslation } from 'react-i18next';
@@ -6,21 +6,9 @@ import { ChevronLeft } from 'lucide-react';
 import { useState, useRef } from 'react';
 import ReCAPTCHA from 'react-google-recaptcha';
 import { trpc } from '../../utils/config/trpc';
-import { countries } from '../../utils/common/countries';
+import { ContactFormFields, type ContactFormData } from './ContactFormFields';
 
 const RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined;
-
-type InquiryType = "general" | "pv" | "career" | "privacy" | "technical";
-
-interface ContactFormData {
-    title: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    country: string;
-    inquiryType: InquiryType;
-    message: string;
-}
 
 const ContactPage = () => {
     const { t, i18n } = useTranslation();
@@ -132,133 +120,16 @@ const ContactPage = () => {
 
                         <Divider />
                         
-                        <Box as="form" onSubmit={handleSubmit}>
-                            <VStack spacing={6} align="stretch">
-                                <HStack spacing={4} flexWrap="wrap">
-                                    <FormControl isRequired w={{ base: 'full', md: '120px' }}>
-                                        <FormLabel fontSize="sm" fontWeight="600">Title</FormLabel>
-                                        <Select 
-                                            bg="white" 
-                                            borderColor="gray.300"
-                                            value={formData.title}
-                                            onChange={(e) => handleChange('title', e.target.value)}
-                                        >
-                                            <option value="mr">Mr.</option>
-                                            <option value="ms">Ms.</option>
-                                            <option value="mx">Mx.</option>
-                                            <option value="dr">Dr.</option>
-                                            <option value="other">Other</option>
-                                        </Select>
-                                    </FormControl>
-                                    <FormControl isRequired flex="1" minW="200px">
-                                        <FormLabel fontSize="sm" fontWeight="600">First Name</FormLabel>
-                                        <Input 
-                                            bg="white" 
-                                            borderColor="gray.300" 
-                                            placeholder="e.g. John" 
-                                            value={formData.firstName}
-                                            onChange={(e) => handleChange('firstName', e.target.value)}
-                                        />
-                                    </FormControl>
-                                    <FormControl isRequired flex="1" minW="200px">
-                                        <FormLabel fontSize="sm" fontWeight="600">Surname</FormLabel>
-                                        <Input 
-                                            bg="white" 
-                                            borderColor="gray.300" 
-                                            placeholder="e.g. Doe" 
-                                            value={formData.lastName}
-                                            onChange={(e) => handleChange('lastName', e.target.value)}
-                                        />
-                                    </FormControl>
-                                </HStack>
-
-                                <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6}>
-                                    <FormControl isRequired>
-                                        <FormLabel fontSize="sm" fontWeight="600">Email Address</FormLabel>
-                                        <Input 
-                                            bg="white" 
-                                            borderColor="gray.300" 
-                                            type="email" 
-                                            placeholder="john.doe@example.com" 
-                                            value={formData.email}
-                                            onChange={(e) => handleChange('email', e.target.value)}
-                                        />
-                                    </FormControl>
-                                    <FormControl isRequired>
-                                        <FormLabel fontSize="sm" fontWeight="600">Country / Region</FormLabel>
-                                        <Select 
-                                            bg="white" 
-                                            borderColor="gray.300" 
-                                            placeholder="Select your country"
-                                            value={formData.country}
-                                            onChange={(e) => handleChange('country', e.target.value)}
-                                        >
-                                            {countries.map((c) => (
-                                                <option key={c.code} value={c.name}>{c.name}</option>
-                                            ))}
-                                        </Select>
-                                    </FormControl>
-                                </SimpleGrid>
-
-                                <FormControl isRequired>
-                                    <FormLabel fontSize="sm" fontWeight="600">Inquiry Type</FormLabel>
-                                    <Select 
-                                        bg="white" 
-                                        borderColor="gray.300" 
-                                        fontWeight="500"
-                                        value={formData.inquiryType}
-                                        onChange={(e) => handleChange('inquiryType', e.target.value as InquiryType)}
-                                    >
-                                        <option value="general">General Corporate Inquiry</option>
-                                        <option value="pv">Pharmacovigilance / Side Effect Report</option>
-                                        <option value="career">Job Applications / Careers</option>
-                                        <option value="privacy">Privacy / Data Subject Request</option>
-                                        <option value="technical">Technical Support</option>
-                                    </Select>
-                                </FormControl>
-
-                                <FormControl isRequired>
-                                    <FormLabel fontSize="sm" fontWeight="600">Message</FormLabel>
-                                    <Textarea 
-                                        bg="white" 
-                                        borderColor="gray.300" 
-                                        placeholder="Please describe your inquiry in detail..." 
-                                        h="150px" 
-                                        value={formData.message}
-                                        onChange={(e) => handleChange('message', e.target.value)}
-                                    />
-                                </FormControl>
-
-                                {/* reCAPTCHA — only shown when site key is configured */}
-                                {RECAPTCHA_SITE_KEY && (
-                                    <Box>
-                                        <ReCAPTCHA
-                                            ref={recaptchaRef}
-                                            sitekey={RECAPTCHA_SITE_KEY}
-                                            onChange={(token) => setCaptchaToken(token)}
-                                            onExpired={() => setCaptchaToken(null)}
-                                        />
-                                    </Box>
-                                )}
-
-                                <Button 
-                                    type="submit" 
-                                    bg="#CE0037" 
-                                    color="white" 
-                                    size="lg" 
-                                    _hover={{ bg: '#A3002C', transform: 'translateY(-2px)', shadow: 'xl' }} 
-                                    transition="all 0.3s" 
-                                    alignSelf={{ base: 'stretch', md: 'flex-start' }} 
-                                    px={12}
-                                    fontWeight="bold"
-                                    letterSpacing="wide"
-                                    isLoading={submitContact.isPending}
-                                    isDisabled={!!RECAPTCHA_SITE_KEY && !captchaToken}
-                                >
-                                    SEND MESSAGE
-                                </Button>
-                            </VStack>
-                        </Box>
+                        <ContactFormFields
+                            formData={formData}
+                            onChange={handleChange}
+                            onSubmit={handleSubmit}
+                            recaptchaSiteKey={RECAPTCHA_SITE_KEY}
+                            recaptchaRef={recaptchaRef}
+                            captchaToken={captchaToken}
+                            onCaptchaChange={setCaptchaToken}
+                            isSubmitting={submitContact.isPending}
+                        />
 
 
                         <Divider mt={4} />

@@ -10,7 +10,6 @@ import {
   Button,
   Card,
   CardBody,
-  SimpleGrid,
   Link,
   Wrap,
   WrapItem,
@@ -27,6 +26,8 @@ import { languages } from '../../utils/common/languages';
 import { useTranslation } from 'react-i18next';
 import { useLanguageLoader } from '../../translations/i18n/loader';
 import { ChevronLeft } from 'lucide-react';
+import { WelcomeAudienceStep } from './WelcomeAudienceStep';
+import { WelcomeBrandingPanel } from './WelcomeBrandingPanel';
 
 type Step = 'select' | 'audience' | 'patient' | 'family' | 'hcp';
 
@@ -110,65 +111,7 @@ function WelcomePage() {
         >
           <CardBody p={0}>
             <Flex direction={{ base: 'column', md: isRTLValue ? 'row-reverse' : 'row' }}>
-              {/* Left Side - Branding */}
-              <Box
-                flex={{ base: '1', md: '0 0 300px' }}
-                p={{ base: 6, md: 8 }}
-                display="flex"
-                flexDirection="column"
-                alignItems="center"
-                justifyContent="center"
-                color="white"
-                bgGradient="linear(to-br, #CE0037, #E31C5F)"
-                position="relative"
-                _before={{
-                  content: '""',
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  bgImage: 'radial-gradient(circle at 20% 80%, rgba(255,255,255,0.1) 0%, transparent 50%)',
-                }}
-              >
-                <Box
-                  w={{ base: "80px", md: "120px" }}
-                  h={{ base: "80px", md: "120px" }}
-                  bg="white"
-                  borderRadius="full"
-                  display="flex"
-                  alignItems="center"
-                  justifyContent="center"
-                  mb={{ base: 4, md: 6 }}
-                  boxShadow="0 10px 30px rgba(0,0,0,0.2)"
-                  position="relative"
-                  zIndex={1}
-                >
-                  <Image src={logo} alt="Clin Solutions L.L.C." h={{ base: "40px", md: "60px" }} w="auto" objectFit="contain" />
-                </Box>
-                <Heading 
-                  as="h2" 
-                  size={{ base: "lg", md: "xl" }} 
-                  mb={4} 
-                  textAlign={isRTLValue ? 'right' : 'center'}
-                  fontWeight="700"
-                  position="relative"
-                  zIndex={1}
-                >
-                  {t('welcome.welcomeHeading', 'Welcome')}
-                </Heading>
-                <Text
-                  fontSize={{ base: "xs", md: "sm" }}
-                  textAlign={isRTLValue ? 'right' : 'center'}
-                  opacity={0.95}
-                  fontWeight="400"
-                  lineHeight="tall"
-                  position="relative"
-                  zIndex={1}
-                >
-                  {t('welcome.subtitle')}
-                </Text>
-              </Box>
+              <WelcomeBrandingPanel isRTLValue={isRTLValue} />
 
               {/* Right Side - Form / Audience / Role Pages */}
               <Box flex="1" p={{ base: 6, sm: 8, md: 10 }}>
@@ -276,85 +219,7 @@ function WelcomePage() {
                     </Button>
                   </>
                 ) : step === 'audience' ? (
-                  <>
-                    <Heading as="h2" size="lg" mb={2} color="gray.800" fontWeight="600" textAlign={isRTLValue ? 'right' : 'left'}>
-                      {t('welcome.whoAreYou')}
-                    </Heading>
-                    <Text fontSize="sm" color="gray.600" mb={8} textAlign={isRTLValue ? 'right' : 'left'}>
-                      {t('welcome.roleDescription')}
-                    </Text>
-                    <SimpleGrid columns={{ base: 1, sm: 2, md: 3 }} spacing={4}>
-                      <Button
-                        variant="outline"
-                        borderColor="gray.300"
-                        borderWidth="2px"
-                        height={{ base: "80px", md: "110px" }}
-                        borderRadius="xl"
-                        color="gray.700"
-                        onClick={() => setStep('patient')}
-                        _hover={{
-                          borderColor: '#CE0037',
-                          bg: 'red.50',
-                          color: '#CE0037',
-                          transform: 'translateY(-4px)',
-                          shadow: 'xl',
-                        }}
-                        transition="all 0.3s"
-                        fontSize={{ base: "sm", md: "md" }}
-                        fontWeight="600"
-                        whiteSpace="normal"
-                        textAlign="center"
-                      >
-                        {t('welcome.roles.patient')}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        borderColor="gray.300"
-                        borderWidth="2px"
-                        height={{ base: "80px", md: "110px" }}
-                        borderRadius="xl"
-                        color="gray.700"
-                        onClick={() => setStep('family')}
-                        _hover={{
-                          borderColor: '#CE0037',
-                          bg: 'red.50',
-                          color: '#CE0037',
-                          transform: 'translateY(-4px)',
-                          shadow: 'xl',
-                        }}
-                        transition="all 0.3s"
-                        fontSize={{ base: "sm", md: "md" }}
-                        fontWeight="600"
-                        whiteSpace="normal"
-                        textAlign="center"
-                      >
-                        {t('welcome.roles.family')}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        borderColor="gray.300"
-                        borderWidth="2px"
-                        height={{ base: "80px", md: "110px" }}
-                        borderRadius="xl"
-                        color="gray.700"
-                        onClick={() => setStep('hcp')}
-                        _hover={{
-                          borderColor: '#CE0037',
-                          bg: 'red.50',
-                          color: '#CE0037',
-                          transform: 'translateY(-4px)',
-                          shadow: 'xl',
-                        }}
-                        transition="all 0.3s"
-                        fontSize={{ base: "sm", md: "md" }}
-                        fontWeight="600"
-                        whiteSpace="normal"
-                        textAlign="center"
-                      >
-                        {t('welcome.roles.hcp')}
-                      </Button>
-                    </SimpleGrid>
-                  </>
+                  <WelcomeAudienceStep isRTLValue={isRTLValue} onSelectRole={setStep} />
                 ) : (
                   <>
                     <Button

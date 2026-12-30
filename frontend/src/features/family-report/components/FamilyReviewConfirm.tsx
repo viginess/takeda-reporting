@@ -8,14 +8,13 @@ import {
   AccordionButton,
   AccordionPanel,
   Box,
-  Checkbox,
-  Link,
 } from '@chakra-ui/react';
 import { useStepperContext } from '@saas-ui/react';
 import { useFormContext } from 'react-hook-form';
-import ReCAPTCHA from 'react-google-recaptcha';
-import { useTranslation, Trans } from 'react-i18next';
-import { AlertTriangle, Pencil } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Pencil } from 'lucide-react';
+import { ReviewConfirmFooter } from '../../patient-report/components/review/ReviewConfirmFooter';
+import { ReviewAdditionalAccordionItem } from '../../../shared/components/form/ReviewAdditionalAccordionItem';
 
 interface ReviewRowProps {
   label: string;
@@ -43,7 +42,6 @@ function ReviewRow({ label, value }: ReviewRowProps) {
 }
 
 const v = (value: string | undefined | null) => value || '-';
-const arr = (value: string[] | undefined | null) => (value?.length ? value.join(', ') : '-');
 
 const SectionTitle = ({ children }: { children: React.ReactNode }) => (
   <Text fontWeight="600" mt={4} mb={2} color="gray.700" fontSize="md" borderBottom="1px solid" borderColor="gray.100" pb={1}>
@@ -73,7 +71,7 @@ export function FamilyReviewConfirm({
 }: FamilyReviewConfirmProps) {
   const { t } = useTranslation();
   const { setStep } = useStepperContext();
-  const { watch, setValue, register } = useFormContext();
+  const { watch } = useFormContext();
   const formData = watch();
 
   const patient = formData.patientDetails || {};
@@ -266,128 +264,15 @@ export function FamilyReviewConfirm({
           </AccordionPanel>
         </AccordionItem>
 
-        <AccordionItem>
-          <AccordionButton as="div" fontWeight="600" color="gray.800" _expanded={{ bg: 'gray.50' }} justifyContent="space-between">
-            <Text>{t('forms.patient.additionalDetails.title')}</Text>
-            <Button size="sm" variant="ghost" leftIcon={<Pencil size={14} />} onClick={(e) => { e.stopPropagation(); setStep('additional'); }}>{t('forms.patient.common.edit')}</Button>
-          </AccordionButton>
-          <AccordionPanel pb={4} bg="white">
-            {/* Other medications */}
-            {(formData.otherMedications?.length > 0) ? (
-              <>
-                <SectionTitle>{t('forms.patient.reviewConfirm.otherMedsReviewTitle', { count: formData.otherMedications.length })}</SectionTitle>
-                {formData.otherMedications.map((m: any, i: number) => (
-                  <Box key={i} mb={2}>
-                    <ReviewRow label={t('forms.patient.additionalDetails.medicationIndex', { index: i + 1 })} value={v(m?.product)} />
-                    <ReviewRow label={t('forms.patient.productDetails.conditionLabel')} value={v(m?.condition)} />
-                  </Box>
-                ))}
-              </>
-            ) : (
-              <ReviewRow label={t('forms.patient.additionalDetails.otherMedsLabel')} value={t('forms.patient.common.none')} />
-            )}
-
-            {/* Medical history */}
-            {(formData.medicalHistory?.length > 0) ? (
-              <>
-                <SectionTitle>{t('forms.patient.reviewConfirm.medicalHistoryReviewTitle', { count: formData.medicalHistory.length })}</SectionTitle>
-                {formData.medicalHistory.map((h: any, i: number) => (
-                  <Box key={i} mb={2}>
-                    <ReviewRow label={t('forms.patient.additionalDetails.historyIndex', { index: i + 1 })} value={v(h?.conditionName)} />
-                    {h?.info && <ReviewRow label={t('forms.patient.additionalDetails.historyInfoLabel')} value={v(h?.info)} />}
-                  </Box>
-                ))}
-              </>
-            ) : (
-              <ReviewRow label={t('forms.patient.additionalDetails.medicalHistoryLabel')} value={t('forms.patient.common.none')} />
-            )}
-
-            {/* Lab tests */}
-            {(formData.labTests?.length > 0) ? (
-              <>
-                <SectionTitle>{t('forms.patient.reviewConfirm.labTestsReviewTitle', { count: formData.labTests.length })}</SectionTitle>
-                {formData.labTests.map((t: any, i: number) => (
-                  <Box key={i} mb={2}>
-                    <ReviewRow label={t('forms.patient.additionalDetails.testIndex', { index: i + 1 })} value={v(t?.testName)} />
-                    <ReviewRow label={t('forms.patient.additionalDetails.testResultLabel')} value={[v(t?.testQualifier), v(t?.testValue)].filter(x => x !== '-').join(' ') || '-'} />
-                    {t?.outcome?.length > 0 && <ReviewRow label={t('forms.patient.additionalDetails.testOutcomeLabel')} value={arr(t?.outcome)} />}
-                    {t?.testComments && <ReviewRow label={t('forms.patient.additionalDetails.testCommentsLabel')} value={v(t?.testComments)} />}
-                  </Box>
-                ))}
-              </>
-            ) : (
-              <ReviewRow label={t('forms.patient.additionalDetails.labTestsLabel')} value={t('forms.patient.common.none')} />
-            )}
-
-            {/* Additional Info */}
-            <SectionTitle>{t('forms.shared.reviewConfirm.otherInfoTitle')}</SectionTitle>
-            <ReviewRow label={t('forms.shared.reviewConfirm.additionalDetailsLabel')} value={v(formData.additionalDetails)} />
-            <ReviewRow label={t('forms.patient.additionalDetails.attachmentsLabel')} value={formData.attachments?.length ? t('forms.patient.reviewConfirm.filesUploaded', { count: formData.attachments.length }) : t('forms.patient.common.none')} />
-          </AccordionPanel>
-        </AccordionItem>
+        <ReviewAdditionalAccordionItem formData={formData} onEdit={() => setStep('additional')} />
       </Accordion>
 
-      {/* reCAPTCHA */}
-      <input type="hidden" {...register('captchaToken', { required: true, validate: (v: any) => !!v })} />
-      {import.meta.env.VITE_RECAPTCHA_SITE_KEY ? (
-        <Box mb={6}>
-          <ReCAPTCHA
-            sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
-            onChange={(token) => {
-              setCaptchaToken(token);
-              setValue('captchaToken', token, { shouldValidate: true });
-            }}
-            onExpired={() => {
-              setCaptchaToken(null);
-              setValue('captchaToken', null, { shouldValidate: true });
-            }}
-          />
-        </Box>
-      ) : (
-        <Box p={3} mb={6} borderRadius="md" bg="yellow.50" borderWidth="1px" borderColor="yellow.300">
-          <Flex align="center" gap={2}>
-            <AlertTriangle size={14} color="orange.600" />
-            <Text fontSize="xs" color="yellow.700">
-              reCAPTCHA site key missing. Add <strong>VITE_RECAPTCHA_SITE_KEY</strong> to <code>frontend/.env</code>
-            </Text>
-          </Flex>
-        </Box>
-      )}
-
-      {/* Terms */}
-      <Box mb={6} fontSize="sm" color="gray.600">
-        <Checkbox
-          colorScheme="red"
-          isChecked={agreedToTerms}
-          {...register('agreedToTerms', { required: true })}
-          onChange={(e) => {
-            setAgreedToTerms(e.target.checked);
-            setValue('agreedToTerms', e.target.checked, { shouldValidate: true });
-          }}
-        >
-          <Trans
-            i18nKey="forms.patient.reviewConfirm.terms.agreeLabel"
-            values={{
-              privacy: t('forms.patient.reviewConfirm.terms.privacy'),
-              terms: t('forms.patient.reviewConfirm.terms.terms')
-            }}
-            components={{
-              privacy: <Link href="/privacy-policy" isExternal color="#CE0037" textDecoration="underline" />,
-              terms: <Link href="/terms-conditions" isExternal color="#CE0037" textDecoration="underline" />
-            }}
-          />
-        </Checkbox>
-      </Box>
-
-      {(!agreedToTerms || !captchaToken) && (
-        <Text fontSize="xs" color="red.400" mb={2}>
-          {!captchaToken && !agreedToTerms
-            ? t('forms.patient.reviewConfirm.bothRequired')
-            : !captchaToken
-            ? t('forms.patient.reviewConfirm.captchaRobot')
-            : t('forms.patient.reviewConfirm.termsAgreement')}
-        </Text>
-      )}
+      <ReviewConfirmFooter
+        agreedToTerms={agreedToTerms}
+        setAgreedToTerms={setAgreedToTerms}
+        captchaToken={captchaToken}
+        setCaptchaToken={setCaptchaToken}
+      />
     </>
   );
 }

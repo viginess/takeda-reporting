@@ -21,7 +21,7 @@ export function MedicalCodingBlock({
           </Flex>
           <VStack align="stretch" spacing={2.5}>
             {report.fullDetails.symptoms.map((s: any, idx: number) => (
-              <Flex key={idx} justify="space-between" align="center" bg="white" p={2.5} borderRadius="lg" border="1px solid" borderColor="red.100" gap={2}>
+              <Flex key={s.reactionId || `${s.name || s.symptom || "symptom"}-${idx}`} justify="space-between" align="center" bg="white" p={2.5} borderRadius="lg" border="1px solid" borderColor="red.100" gap={2}>
                 <Box flex={1}>
                   <Text fontSize="xs" fontWeight="bold" color="#1e293b" noOfLines={1}>{s.name || s.symptom || "Unknown Symptom"}</Text>
                   {s.meddraCode
@@ -47,7 +47,7 @@ export function MedicalCodingBlock({
           </Flex>
           <VStack align="stretch" spacing={2.5}>
             {report.fullDetails.products.map((p: any, idx: number) => (
-              <Flex key={idx} justify="space-between" align="center" bg="white" p={2.5} borderRadius="lg" border="1px solid" borderColor="blue.100" gap={2}>
+              <Flex key={p.id || `${p.productName || p.name || p.product || "product"}-${idx}`} justify="space-between" align="center" bg="white" p={2.5} borderRadius="lg" border="1px solid" borderColor="blue.100" gap={2}>
                 <Box flex={1}>
                   <Text fontSize="xs" fontWeight="bold" color="#1e293b" noOfLines={1}>{p.productName || p.name || p.product || "Unknown Product"}</Text>
                   {p.whodrugCode

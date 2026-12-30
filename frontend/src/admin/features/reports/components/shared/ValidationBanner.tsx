@@ -30,13 +30,16 @@ export function ValidationBanner({ isValid, errors }: { isValid?: boolean, error
       </Flex>
       
       <VStack align="stretch" spacing={2} w="full" pl={8}>
-        {(errors || []).map((err: any, i) => (
-          <Flex key={i} align="flex-start" gap={2}>
+        {(errors || []).map((err: any, i) => {
+          const msg = typeof err === 'string' ? err : (err.message || 'Unknown regulatory error');
+          return (
+          <Flex key={`${msg}-${i}`} align="flex-start" gap={2}>
             <Text fontSize="xs" fontWeight="bold" color="red.700">
-              • {typeof err === 'string' ? err : (err.message || 'Unknown regulatory error')}
+              • {msg}
             </Text>
           </Flex>
-        ))}
+          );
+        })}
       </VStack>
     </Alert>
   );

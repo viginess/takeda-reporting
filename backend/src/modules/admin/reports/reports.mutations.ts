@@ -1,4 +1,5 @@
 import { z } from "zod";
+export { revalidateAllReports } from "./reports.revalidation.js";
 import { eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import {
@@ -226,24 +227,6 @@ export const updateReport = adminProcedure
     }
 
     return { success: true, data: { ...newRecord, isValid: finalIsValid, validationErrors: finalErrors } };
-  });
-
-export const revalidateAllReports = adminProcedure.mutation(async () => {
-    const { preValidateFormData } = await import("../../e2b/validation/pre-validator.js");
-    const tables = [patientReports, hcpReports, familyReports];
-    for (const table of tables) {
-      const all = await db.select().from(table);
-      for (const r of all) {
-        const res = preValidateFormData(r);
-        await db.update(table)
-          .set({ 
-            isValid: res.valid, 
-            validationErrors: res.errors 
-          } as any)
-          .where(eq(table.id, r.id));
-      }
-    }
-    return { success: true };
   });
 
 export const regenerateReportFiles = adminProcedure

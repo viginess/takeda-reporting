@@ -1,19 +1,22 @@
-import { eq } from "drizzle-orm";
 import { db } from "../../db/core/index.js";
-import { hcpReports, notifications } from "../../db/core/schema.js";
-import { systemSettings } from "../../db/admin/settings.schema.js";
-import { determineNotificationData, shouldCreateNotification } from "../../utils/common/notification-helper.js";
-import { runReportingWorkflow } from "../../utils/common/reporting-workflow.js";
+import { hcpReports } from "../../db/core/schema.js";
+import { determineNotificationData } from "../../utils/common/notification-helper.js";
+import {
+  finalizeReportCreation,
+  generateReferenceId,
+  getSystemSettingsOrDefault,
+} from "../../utils/common/report-creation.js";
 
 /**
  * Handles the logic for creating a new HCP report.
  */
 export async function createHcpReport(input: any) {
-  // 1. Insert into Database
+  const settings = await getSystemSettingsOrDefault();
+
   const [row] = await db
     .insert(hcpReports)
     .values({
-      referenceId: `REP-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+      referenceId: generateReferenceId(),
       products: input.products ?? [],
       symptoms: input.symptoms ?? [],
       patientDetails: input.patientDetails ?? {},
@@ -29,39 +32,20 @@ export async function createHcpReport(input: any) {
       agreedToTerms: input.agreedToTerms,
       status: input.status ?? "new",
       severity: input.severity || determineNotificationData(input, "HCP", "TEMP").type,
-      meddraVersion: (await db.select().from(systemSettings).where(eq(systemSettings.id, 1)))[0]?.clinicalConfig?.meddraVersion || "29.1",
+      meddraVersion: settings.clinicalConfig?.meddraVersion || "29.1",
       countryCode: input.countryCode,
       senderTimezoneOffset: input.senderTimezoneOffset,
     })
     .returning();
 
-  // 2. Handle System Notifications
-  const notifData = determineNotificationData(input, "HCP", row.referenceId || row.id);
-  let [settings] = await db.select().from(systemSettings).where(eq(systemSettings.id, 1));
-  
-  if (!settings) {
-    settings = { id: 1, notificationThresholds: { urgentAlerts: true, alertThreshold: "All Severities", notifyOnApproval: true, emailDigest: false, digestFrequency: "Daily", smsAlerts: false } } as any;
-  }
-  
-  if (shouldCreateNotification(settings, notifData)) {
-    await db.insert(notifications).values({
-      type: notifData.type === "warning" ? "urgent" : notifData.type, // Boost severity if HCP confirms a warning
-      title: notifData.title,
-      desc: notifData.desc,
-      time: notifData.time,
-      date: notifData.date,
-      reportId: notifData.reportId,
-      classificationReason: notifData.classificationReason,
-    });
-  }
-
-  // 3. Trigger Shared Submission Workflow (E2B, PDF, Email)
-  await runReportingWorkflow({
-    reportId: row.id,
+  await finalizeReportCreation({
+    row,
+    input,
     reporterType: "HCP",
-    table: hcpReports
+    table: hcpReports,
+    settings,
+    boostWarningToUrgent: true,
   });
 
   return row;
 }
-

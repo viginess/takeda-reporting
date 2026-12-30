@@ -36,6 +36,7 @@ export async function verifyRecaptcha(token: string) {
           secret,
           response: token,
         },
+        timeout: 10_000,
       }
     );
 

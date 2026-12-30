@@ -214,7 +214,7 @@ export function DetailPanel(props: DetailPanelProps) {
                 <Box as={motion.div as any} initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} overflow="hidden">
                   <Box borderTop="1px solid" borderColor="#f1f5f9">
                     {report.audit.map((entry, i) => (
-                      <Flex key={i} gap={3} p={3} px={4} borderBottom={i < report.audit.length - 1 ? "1px solid" : "none"} borderColor="#f8fafc" align="flex-start">
+                      <Flex key={`${entry.at}-${entry.action}-${i}`} gap={3} p={3} px={4} borderBottom={i < report.audit.length - 1 ? "1px solid" : "none"} borderColor="#f8fafc" align="flex-start">
                         <Flex w="24px" h="24px" borderRadius="full" bg="red.50" border="1px solid" borderColor="red.200" align="center" justify="center" flexShrink={0} mt="2px"><History size={10} color="#CE0037" /></Flex>
                         <Box flex={1}>
                           <Text m={0} fontSize="xs" fontWeight="bold" color="#0f172a">{entry.action}</Text>

@@ -62,6 +62,7 @@ class InboxMonitorService {
         console.log(`[InboxMonitor] Analyzing ${uids.length} emails for bounce patterns...`);
 
         let matchCount = 0;
+        const bounceDiagnostics = new Map<string, string>();
 
         for (const uid of uids) {
           const content = await client.fetchOne(uid, { source: true, envelope: true });
@@ -91,56 +92,59 @@ class InboxMonitorService {
             const repMatches = text.match(/REP-[A-Z0-9]{6}/gi);
           
             if (repMatches) {
-              const uniqueMatches = Array.from(new Set(repMatches.map((m: string) => m.toUpperCase())));
-              
+              const uniqueMatches: string[] = Array.from(new Set(repMatches.map((m: string) => m.toUpperCase())));
+
+              let failReason = "Unknown delivery failure";
+              const diagnosticMatch = text.match(/diagnostic-code:[^]*?(?=\n\n|\n[a-z-]*:|$)/i);
+              const reasonMatch = text.match(/reason for the problem:[^]*?(?=\n\n|\n[a-z-]*:|$|\[)/i);
+
+              if (diagnosticMatch) {
+                failReason = diagnosticMatch[0].replace(/diagnostic-code:\s*(smtp;)?\s*/i, '').trim();
+              } else if (reasonMatch) {
+                failReason = reasonMatch[0].replace(/reason for the problem:/i, '').trim();
+              }
+
+              const fullDiagnostic = `FROM: ${content.envelope?.from?.[0]?.address}\nSUBJECT: ${content.envelope?.subject}\n\nREASON: ${failReason}`;
               for (const referenceId of uniqueMatches) {
-                // 1. Find the report ID (UUID)
-                const reportQuery = sql`
-                  SELECT id FROM (
-                    SELECT id, reference_id FROM patient_reports
-                    UNION ALL
-                    SELECT id, reference_id FROM hcp_reports
-                    UNION ALL
-                    SELECT id, reference_id FROM family_reports
-                  ) AS r WHERE r.reference_id = ${referenceId}
-                `;
-                
-                const [reportRow]: any = (await db.execute(reportQuery)).rows;
-
-                if (reportRow) {
-                  const reportId = reportRow.id;
-
-                  // 2. Extract reason
-                  let failReason = "Unknown delivery failure";
-                  const diagnosticMatch = text.match(/diagnostic-code:[^]*?(?=\n\n|\n[a-z-]*:|$)/i);
-                  const reasonMatch = text.match(/reason for the problem:[^]*?(?=\n\n|\n[a-z-]*:|$|\[)/i);
-                  
-                  if (diagnosticMatch) {
-                    failReason = diagnosticMatch[0].replace(/diagnostic-code:\s*(smtp;)?\s*/i, '').trim();
-                  } else if (reasonMatch) {
-                    failReason = reasonMatch[0].replace(/reason for the problem:/i, '').trim();
-                  }
-
-                  const fullDiagnostic = `FROM: ${content.envelope?.from?.[0]?.address}\nSUBJECT: ${content.envelope?.subject}\n\nREASON: ${failReason}`;
-
-                  const updateResult = await db.update(companyNotifications)
-                    .set({
-                      status: 'failed',
-                      lastError: fullDiagnostic,
-                      bouncedAt: new Date()
-                    })
-                    .where(eq(companyNotifications.reportId, reportId));
-
-                  if (updateResult && updateResult.rowCount && updateResult.rowCount > 0) {
-                    console.log(`[InboxMonitor] Successfully flipped status to FAILED for ${referenceId}`);
-                    matchCount++;
-                  }
-                }
+                bounceDiagnostics.set(referenceId, fullDiagnostic);
               }
             }
           }
           // Mark as seen
           await client.messageFlagsAdd(uid, ['\\Seen']);
+        }
+
+        if (bounceDiagnostics.size > 0) {
+          const refIds = Array.from(bounceDiagnostics.keys());
+          const reportQuery = sql`
+            SELECT id, reference_id FROM (
+              SELECT id, reference_id FROM patient_reports
+              UNION ALL
+              SELECT id, reference_id FROM hcp_reports
+              UNION ALL
+              SELECT id, reference_id FROM family_reports
+            ) AS r WHERE r.reference_id IN (${sql.join(refIds.map((id) => sql`${id}`), sql`, `)})
+          `;
+          const reportRows = ((await db.execute(reportQuery)).rows ?? []) as Array<{ id: string; reference_id: string }>;
+          const now = new Date();
+
+          for (const row of reportRows) {
+            const fullDiagnostic = bounceDiagnostics.get(row.reference_id);
+            if (!fullDiagnostic) continue;
+
+            const updateResult = await db.update(companyNotifications)
+              .set({
+                status: 'failed',
+                lastError: fullDiagnostic,
+                bouncedAt: now
+              })
+              .where(eq(companyNotifications.reportId, row.id));
+
+            if (updateResult && updateResult.rowCount && updateResult.rowCount > 0) {
+              console.log(`[InboxMonitor] Successfully flipped status to FAILED for ${row.reference_id}`);
+              matchCount++;
+            }
+          }
         }
         console.log(`[InboxMonitor] Scan complete. Updated ${matchCount} reports.`);
       } finally {
@@ -149,8 +153,13 @@ class InboxMonitorService {
     } catch (err) {
       console.error('[InboxMonitor] Error during scan:', err);
     } finally {
-      await client.logout();
-      this.isScanning = false;
+      try {
+        await client.logout();
+      } catch (logoutErr) {
+        console.warn('[InboxMonitor] Error during IMAP logout:', logoutErr);
+      } finally {
+        this.isScanning = false;
+      }
     }
   }
 }

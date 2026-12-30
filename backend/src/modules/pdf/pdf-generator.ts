@@ -53,7 +53,9 @@ export async function generateSafetyPDF(report: any): Promise<Buffer> {
             try {
                 const fName = fPath.endsWith('.ttc') ? (subLang === 'JA' ? 'MS-Gothic' : 'NirmalaUI') : undefined;
                 doc.registerFont('NativeFont', fPath, fName);
-            } catch (e) {}
+            } catch (e) {
+                console.warn(`[PDF] Failed to register native font for ${subLang}:`, e);
+            }
         }
 
         const clinRed = '#CE0037';
@@ -65,7 +67,9 @@ export async function generateSafetyPDF(report: any): Promise<Buffer> {
             // Bug Fix: Relative path for logo
             const logoPath = path.join(process.cwd(), 'assets', 'logo.jpg');
             if (fs.existsSync(logoPath)) doc.image(logoPath, 500, 5, { width: 80 });
-        } catch (e) {}
+        } catch (e) {
+            console.warn('[PDF] Failed to embed logo image:', e);
+        }
 
         doc.fillColor('white').fontSize(16).font('Helvetica-Bold').text('CLINSOLUTION SAFETY REPORTING', 50, 15);
         doc.moveDown(3);

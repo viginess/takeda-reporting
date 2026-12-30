@@ -2,16 +2,17 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Bell, AlertTriangle, CheckCircle, Info, Settings,
-  Trash2, Check, Filter, Search, X, Clock,
+  Trash2, Check, Clock,
 } from "lucide-react";
 
 import { trpc } from "../../../utils/config/trpc";
 import {
-  Box, Flex, Text, Heading, Button, IconButton, Badge, Input,
-  InputGroup, InputLeftElement, InputRightElement, SimpleGrid,
+  Box, Flex, Text, Heading, Button, Badge, SimpleGrid,
   Skeleton, VStack
 } from "@chakra-ui/react";
-import { getRelativeTime, getGroupDate } from "../../../utils/common/date-utils";
+import { getGroupDate } from "../../../utils/common/date-utils";
+import { NotificationItemCard } from "./NotificationItemCard";
+import { NotificationFiltersBar } from "./NotificationFiltersBar";
 
 
 
@@ -148,76 +149,15 @@ export default function NotificationsPage() {
         </Flex>
       </Flex>
 
-      {/* ── Filters & Search ── */}
-      <Flex as={motion.div} {...({} as any)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} gap={3} mb={6} align="center" wrap="wrap">
-
-        {/* Search */}
-        <Box flex={1} minW={{ base: "100%", md: "220px" }}>
-          <InputGroup>
-            <InputLeftElement pointerEvents="none">
-              <Search size={15} color="#94a3b8" />
-            </InputLeftElement>
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search notifications..."
-              bg="white"
-              borderColor="#e2e8f0"
-              borderRadius="lg"
-              boxShadow="sm"
-              fontSize="sm"
-            />
-            {search && (
-              <InputRightElement>
-                <IconButton
-                  aria-label="Clear search"
-                  icon={<X size={13} />}
-                  size="xs"
-                  variant="ghost"
-                  color="#94a3b8"
-                  onClick={() => setSearch("")}
-                />
-              </InputRightElement>
-            )}
-          </InputGroup>
-        </Box>
-
-        {/* Type Filter Tabs */}
-        <Flex gap={1} bg="white" border="1px solid" borderColor="#e2e8f0" borderRadius="xl" p={1} overflowX="auto" maxW="100%">
-          {filterOptions.map((f) => (
-            <Button
-              key={f.value}
-              onClick={() => setFilter(f.value)}
-              variant={filter === f.value ? "solid" : "ghost"}
-              bg={filter === f.value ? "#CE0037" : "transparent"}
-              color={filter === f.value ? "white" : "#64748b"}
-              size="xs"
-              borderRadius="md"
-              fontSize="2xs"
-              px={3}
-              _hover={filter === f.value ? {} : { bg: "#f8fafc" }}
-            >
-              {f.label}
-            </Button>
-          ))}
-        </Flex>
-
-        {/* Unread toggle */}
-        <Button
-          onClick={() => setShowUnreadOnly((v) => !v)}
-          variant="outline"
-          bg={showUnreadOnly ? "red.50" : "white"}
-          color={showUnreadOnly ? "#CE0037" : "#64748b"}
-          borderColor="#e2e8f0"
-          borderRadius="lg"
-          leftIcon={<Filter size={13} />}
-          size="sm"
-          boxShadow="sm"
-          fontSize="xs"
-        >
-          Unread
-        </Button>
-      </Flex>
+      <NotificationFiltersBar
+        search={search}
+        setSearch={setSearch}
+        filter={filter}
+        setFilter={setFilter}
+        filterOptions={filterOptions}
+        showUnreadOnly={showUnreadOnly}
+        onToggleUnread={() => setShowUnreadOnly((v) => !v)}
+      />
 
       {/* ── Summary Stats ── */}
       <SimpleGrid
@@ -313,87 +253,16 @@ export default function NotificationsPage() {
             {/* Cards */}
             <Flex direction="column" gap={2}>
               <AnimatePresence>
-                {items.map((n: any, i: number) => {
-                  const cfg = typeConfig[n.type];
-                  return (
-                    <Flex
-                      as={motion.div}
-                      {...({} as any)}
-                      key={n.id}
-                      initial={{ opacity: 0, x: -12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 12, height: 0, marginBottom: 0 }}
-                      transition={{ delay: i * 0.04, duration: 0.2 }}
-                      onClick={() => markRead(n.id)}
-                      align="flex-start"
-                      gap={4}
-                      bg={n.read ? "white" : cfg.bg}
-                      border="1px solid"
-                      borderColor={n.read ? "#f1f5f9" : cfg.border}
-                      borderLeft="4px solid"
-                      borderLeftColor={n.read ? "#e2e8f0" : cfg.color}
-                      borderRadius="xl"
-                      p={4}
-                      cursor="pointer"
-                      boxShadow={n.read ? "none" : "sm"}
-                      whileHover={{ y: -1, boxShadow: "md" }}
-                    >
-                      {/* Icon */}
-                      <Flex
-                        w="36px"
-                        h="36px"
-                        borderRadius="lg"
-                        flexShrink={0}
-                        bg={n.read ? "#f8fafc" : cfg.bg}
-                        border="1px solid"
-                        borderColor={n.read ? "#e2e8f0" : cfg.border}
-                        align="center"
-                        justify="center"
-                      >
-                        <cfg.icon size={16} color={cfg.color} />
-                      </Flex>
-
-                      {/* Content */}
-                      <Box flex={1} minW={0}>
-                        <Flex align="flex-start" justify="space-between" gap={3} mb={1}>
-                          <Text fontSize="sm" fontWeight={n.read ? "medium" : "bold"} color="#0f172a" lineHeight="1.4">
-                            {n.title}
-                          </Text>
-                          <Flex align="center" gap={2} flexShrink={0}>
-                             <Text fontSize="xs" color="#94a3b8" whiteSpace="nowrap">{getRelativeTime(n.createdAt)}</Text>
-                            {!n.read && (
-                              <Box w="8px" h="8px" borderRadius="full" bg={cfg.color} flexShrink={0} />
-                            )}
-                          </Flex>
-                        </Flex>
-                        <Text fontSize="sm" color="#64748b" lineHeight="1.5" mb={2}>
-                          {n.desc}
-                        </Text>
-                        <Flex align="center" gap={2}>
-                          <Badge bg={cfg.bg} color={cfg.color} border="1px solid" borderColor={cfg.border} borderRadius="md" px={2} py={0.5} fontSize="2xs">
-                            {cfg.label}
-                          </Badge>
-                          {n.reportId && (
-                            <Text fontSize="xs" color="#94a3b8" fontFamily="monospace">{n.reportId}</Text>
-                          )}
-                        </Flex>
-                      </Box>
-
-                      {/* Delete */}
-                      <IconButton
-                        as={motion.button}
-                        {...({} as any)}
-                        aria-label="Delete notification"
-                        icon={<X size={14} />}
-                        whileHover={{ scale: 1.1, color: "#CE0037" }}
-                        variant="ghost"
-                        size="xs"
-                        color="#94a3b8"
-                        onClick={(e) => { e.stopPropagation(); deleteNotif(n.id); }}
-                      />
-                    </Flex>
-                  );
-                })}
+                {items.map((n: any, i: number) => (
+                  <NotificationItemCard
+                    key={n.id}
+                    notification={n}
+                    index={i}
+                    cfg={typeConfig[n.type]}
+                    onMarkRead={markRead}
+                    onDelete={deleteNotif}
+                  />
+                ))}
               </AnimatePresence>
             </Flex>
           </Box>
